@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
-{% block title %}Configuracion{% endblock %}
-{% block topbar %}Configuracion{% endblock %}
+{% block title %}Configuración{% endblock %}
+{% block topbar %}Configuración{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/settings.css">
@@ -10,25 +10,26 @@
 {% block content %}
 <div class="settings-wrap">
   <form method="post" action="/settings" id="settingsForm">
-    <div class="card">
-      <h2>Configuracion de transcripcion</h2>
+
+    <section class="card settings-section">
+      <h1 class="font-display">Transcripción</h1>
 
       <div class="field">
         <label for="model">Modelo de Whisper</label>
         <select name="model" id="model">
           {% for m in models %}
-          <option value="{{ m.id }}" {% if m.id == current_model %}selected{% endif %}>{{ m.label }}{% if m.type == 'api' %} 🌐{% endif %}</option>
+          <option value="{{ m.id }}" {% if m.id == current_model %}selected{% endif %}>{{ m.label }}{% if m.type == 'api' %} (API){% endif %}</option>
           {% endfor %}
         </select>
-        <p class="hint">Modelos mas grandes son mas precisos pero mas lentos. Los modelos locales se detectan automáticamente.</p>
+        <p class="hint">Los modelos locales se detectan del cache de faster-whisper.</p>
       </div>
 
-      <div class="field" id="openaiKeyField" style="display:none;">
+      <div class="field" id="openaiKeyField" hidden>
         <label>API Key de OpenAI</label>
         {% if current_openai_api_key %}
-        <p class="hint" style="color: var(--green, #22c55e);">✓ Configurada via .env</p>
+        <p class="hint status-ok">Configurada vía .env</p>
         {% else %}
-        <p class="hint" style="color: var(--red, #ef4444);">✗ No configurada — agrega OPENAI_API_KEY en el archivo .env</p>
+        <p class="hint status-bad">No configurada — agregá OPENAI_API_KEY en .env</p>
         {% endif %}
       </div>
 
@@ -39,12 +40,12 @@
           <option value="{{ code }}" {% if code == current_language %}selected{% endif %}>{{ label }}</option>
           {% endfor %}
         </select>
-        <p class="hint">"Auto-detectar" identifica el idioma automaticamente.</p>
+        <p class="hint">“Auto-detectar” identifica el idioma automáticamente.</p>
       </div>
+    </section>
 
-      <div class="glow-divider section-divider"></div>
-
-      <h2>Proveedor de IA para resúmenes</h2>
+    <section class="card settings-section">
+      <h1 class="font-display">Resúmenes</h1>
 
       <div class="field">
         <label for="ai_provider">Proveedor</label>
@@ -59,9 +60,7 @@
           <label for="ollama_url">URL de Ollama</label>
           <input type="url" name="ollama_url" id="ollama_url"
                  value="{{ current_ollama_url }}" placeholder="http://localhost:11434">
-          <p class="hint">Dirección del servidor Ollama local.</p>
         </div>
-
         <div class="field">
           <label for="ollama_model">Modelo</label>
           <input type="text" name="ollama_model" id="ollama_model"
@@ -74,12 +73,11 @@
         <div class="field">
           <label>API Key de Gemini</label>
           {% if current_gemini_api_key %}
-          <p class="hint" style="color: var(--green, #22c55e);">✓ Configurada via .env</p>
+          <p class="hint status-ok">Configurada vía .env</p>
           {% else %}
-          <p class="hint" style="color: var(--red, #ef4444);">✗ No configurada — agrega GEMINI_API_KEY en el archivo .env</p>
+          <p class="hint status-bad">No configurada — agregá GEMINI_API_KEY en .env</p>
           {% endif %}
         </div>
-
         <div class="field">
           <label for="gemini_model">Modelo de Gemini</label>
           <select name="gemini_model" id="gemini_model">
@@ -89,13 +87,13 @@
           </select>
         </div>
       </div>
+    </section>
 
-      <div class="save-wrap">
-        <button type="submit" class="btn btn-primary">Guardar cambios</button>
-        {% if request.args.get('saved') %}
-        <span class="saved-msg visible">Guardado correctamente</span>
-        {% endif %}
-      </div>
+    <div class="save-wrap">
+      <button type="submit" class="btn btn-primary">Guardar</button>
+      {% if request.args.get('saved') %}
+      <span class="saved-msg visible">Guardado</span>
+      {% endif %}
     </div>
   </form>
 </div>
@@ -105,7 +103,9 @@
 <script>
 function toggleWhisperApi() {
   const m = document.getElementById('model').value;
-  document.getElementById('openaiKeyField').style.display = m === 'whisper-api' ? '' : 'none';
+  const field = document.getElementById('openaiKeyField');
+  field.hidden = m !== 'whisper-api';
+  field.style.display = m === 'whisper-api' ? '' : 'none';
 }
 document.getElementById('model').addEventListener('change', toggleWhisperApi);
 toggleWhisperApi();

@@ -1,61 +1,70 @@
 {% extends "base.html" %}
 
 {% block title %}Resultado{% endblock %}
-{% block topbar %}Resultado de transcripción{% endblock %}
+{% block topbar %}Transcripción{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/result.css">
 {% endblock %}
 
 {% block content %}
-<div class="result-wrap" style="flex:1; display:flex; flex-direction:column;">
+<div class="result-wrap">
 
-  <div id="processing" class="card">
-    <div class="spinner"></div>
-    <p id="processingTitle">Transcribiendo audio…</p>
-    <p id="processingText">Esto puede tardar unos minutos según la duración del archivo.</p>
+  <div id="processing" class="processing-panel card">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1 class="font-display" id="processingTitle">Transcribiendo</h1>
+    <p id="processingText">Esto puede tardar según la duración del archivo.</p>
     <div class="progress-wrap">
       <div class="progress-header">
         <span id="progressLabel">Procesando…</span>
-        <span id="progressPct"></span>
+        <span class="font-mono" id="progressPct"></span>
       </div>
       <div class="progress-track indeterminate" id="progressTrack">
         <div class="progress-fill" id="progressFill"></div>
       </div>
     </div>
-    <button type="button" class="btn btn-danger" id="cancelBtn" onclick="cancelJob()">✕ &nbsp;Cancelar transcripción</button>
+    <button type="button" class="btn btn-ghost" id="cancelBtn" onclick="cancelJob()">Cancelar</button>
   </div>
 
-  <div id="error"></div>
+  <div id="error" class="error-panel" hidden></div>
 
-  <div id="result">
-    <div class="stats" id="stats"></div>
+  <div id="result" class="result-panel" hidden>
+    <header class="result-sticky">
+      <div id="stats"></div>
 
-    <div class="actions">
-      <a href="/download/{{ job_id }}?format=json" class="btn btn-primary">⬇️ &nbsp;Descargar</a>
-      <a href="/" class="btn btn-ghost">⬆️ &nbsp;Nueva transcripción</a>
-      <a href="/history" class="btn btn-ghost">📂 &nbsp;Ver historial</a>
-    </div>
-
-    <div class="card" style="flex:1;">
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th style="width:40px">#</th>
-              <th>Inicio</th>
-              <th>Fin</th>
-              <th>Texto</th>
-            </tr>
-          </thead>
-          <tbody id="tbody"></tbody>
-        </table>
+      <div class="player-bar" id="playerBar" hidden>
+        <video id="mediaEl" class="media-el" playsinline preload="metadata"></video>
+        <div class="player-controls">
+          <button type="button" class="btn btn-ghost btn-sm player-toggle" id="playBtn" aria-label="Reproducir">Play</button>
+          <span class="font-mono player-time" id="playerTime">00:00:00</span>
+          <input type="range" id="seekBar" class="seek-bar" min="0" max="0" step="0.1" value="0" aria-label="Posición">
+          <span class="font-mono player-time" id="playerDuration">00:00:00</span>
+        </div>
+        <p class="player-empty" id="playerEmpty" hidden>Sin audio disponible para esta transcripción.</p>
       </div>
+
+      <div class="result-toolbar">
+        <div class="search-inline">
+          <input type="search" id="transcriptSearch" placeholder="Buscar en la transcripción…" autocomplete="off">
+          <span class="search-count font-mono" id="searchCount"></span>
+        </div>
+        <div class="result-actions actions">
+          <a href="/download/{{ job_id }}?format=json" class="btn btn-primary btn-sm">JSON</a>
+          <a href="/download/{{ job_id }}?format=txt" class="btn btn-ghost btn-sm">TXT</a>
+          <a href="/download/{{ job_id }}?format=srt" class="btn btn-ghost btn-sm">SRT</a>
+          <a href="/summarize/{{ job_id }}" class="btn btn-secondary btn-sm">Resumir</a>
+          <a href="/" class="btn btn-ghost btn-sm">Nueva</a>
+          <a href="/history" class="btn btn-ghost btn-sm">Historial</a>
+        </div>
+      </div>
+    </header>
+
+    <div class="transcript-reader card">
+      <div class="segment-list" id="tbody" role="list"></div>
     </div>
   </div>
 
 </div>
-
 {% endblock %}
 
 {% block scripts %}

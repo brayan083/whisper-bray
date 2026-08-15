@@ -10,6 +10,10 @@ summary_jobs: dict[str, str] = {}
 job_cancel_events: dict[str, threading.Event] = {}
 job_filenames: dict[str, str] = {}
 
+# Limit concurrent heavy work (Whisper / LLM) to avoid CPU/RAM thrashing
+transcription_slots = threading.Semaphore(1)
+summary_slots = threading.Semaphore(1)
+
 
 def is_valid_job_id(job_id: str) -> bool:
     return bool(_VALID_JOB_ID.match(job_id))

@@ -4,6 +4,8 @@ All data is stored as JSON files on disk. No database.
 
 ## Transcription (`data/transcripciones/{job_id}.json`)
 
+Same schema for **upload** and **realtime** saves:
+
 ```json
 {
   "job_id": "a1a9767bbb6b4ba3abc4bd8b57dba033",
@@ -13,12 +15,17 @@ All data is stored as JSON files on disk. No database.
   "segment_count": 187,
   "model": "large-v3-turbo",
   "language": "es",
+  "media_ext": ".mp4",
   "segments": [
     {"start": 0.0, "end": 4.2, "text": "Bienvenidos a la clase de hoy."},
     {"start": 4.2, "end": 9.1, "text": "Vamos a ver programación orientada a objetos."}
   ]
 }
 ```
+
+`media_ext` is set when source audio/video is kept under `data/media/{job_id}{ext}` for the synced player. Legacy transcripts may omit it.
+
+Legacy realtime files may have `duration_str` / ISO `date` and omit `job_id` / `duration_sec`; readers use `resolve_duration_sec()` for compatibility.
 
 ## Single Summary (`data/summary/{job_id}_summary_{summary_id}.json`)
 
@@ -71,12 +78,14 @@ API keys (`gemini_api_key`, `openai_api_key`) are loaded from `.env` environment
 
 These dicts exist only while the server is running:
 
-| Dict | Type | Purpose |
-|------|------|---------|
-| `jobs` | `{job_id: status_str}` | Transcription job status: `"processing"`, `"done"`, `"cancelled"`, `"error: ..."` |
+| Dict / object | Type | Purpose |
+|---------------|------|---------|
+| `jobs` | `{job_id: status_str}` | Transcription job status: `"processing"`, `"done"`, `"cancelled"`, `"error"` |
 | `job_progress` | `{job_id: int}` | Transcription progress 0-100 |
 | `summary_jobs` | `{summary_id: status_str}` | Summary job status |
 | `job_cancel_events` | `{job_id: threading.Event}` | For cancellation signaling |
 | `job_filenames` | `{job_id: str}` | Original filename of active transcriptions |
+| `transcription_slots` | `Semaphore(1)` | Limits concurrent Whisper upload jobs |
+| `summary_slots` | `Semaphore(1)` | Limits concurrent summary jobs |
 
 Job IDs are validated as 32-char hex strings (`uuid4().hex`).

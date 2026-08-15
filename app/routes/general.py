@@ -9,7 +9,7 @@ from config import (
     get_installed_models, load_settings, save_settings,
 )
 from jobs import is_valid_job_id, job_progress, jobs
-from utils import format_duration
+from utils import delete_media, format_duration, resolve_duration_sec
 
 bp = Blueprint("general", __name__)
 
@@ -34,7 +34,7 @@ def history():
             "job_id":     job_id,
             "filename":   data.get("filename", "--"),
             "date":       data.get("date", "--"),
-            "duration":   format_duration(data.get("duration_sec", 0)),
+            "duration":   format_duration(resolve_duration_sec(data)),
             "segments":   data.get("segment_count", len(data.get("segments", []))),
             "model":      data.get("model", "--"),
         })
@@ -64,6 +64,34 @@ def summaries():
     return render_template("summary_history.html", resumenes=resumenes, active="summaries")
 
 
+@bp.route("/history/search")
+def history_search():
+    q = (request.args.get("q") or "").strip().lower()
+    if not q:
+        return jsonify({"job_ids": []})
+
+    matches = []
+    for json_file in TRANSCRIPT_DIR.glob("*.json"):
+        try:
+            data = json.loads(json_file.read_text())
+        except Exception:
+            continue
+        if "segments" not in data:
+            continue
+        job_id = json_file.stem
+        filename = (data.get("filename") or "").lower()
+        if q in filename:
+            matches.append(job_id)
+            continue
+        for seg in data.get("segments") or []:
+            if q in (seg.get("text") or "").lower():
+                matches.append(job_id)
+                break
+        if len(matches) >= 200:
+            break
+    return jsonify({"job_ids": matches})
+
+
 @bp.route("/rename/<job_id>", methods=["POST"])
 def rename_transcription(job_id: str):
     if not is_valid_job_id(job_id):
@@ -90,6 +118,7 @@ def delete_transcriptions():
         if path.exists():
             path.unlink()
             deleted.append(job_id)
+        delete_media(job_id)
         for ext in EXTENSIONES_PERMITIDAS | {".webm"}:
             upload_path = UPLOAD_DIR / f"{job_id}{ext}"
             if upload_path.exists():

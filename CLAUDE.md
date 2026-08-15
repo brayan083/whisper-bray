@@ -15,6 +15,13 @@ python app.py
 
 App runs on `http://localhost:5001` by default (configurable via `FLASK_PORT` in `.env`).
 
+## Tests
+
+```bash
+# from repo root
+PYTHONPATH=app pytest
+```
+
 ## Context docs
 
 Before making changes, read the relevant files in `context/` for detailed documentation:

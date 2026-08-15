@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Resumir{% endblock %}
-{% block topbar %}Resumir transcripción{% endblock %}
+{% block topbar %}Resumir{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/summarize.css">
@@ -11,22 +11,24 @@
 <div class="summarize-wrap">
   <form method="post" action="/summarize/{{ job_id }}" enctype="multipart/form-data">
 
-    <div class="file-info">
-      <span class="icon">📄</span>
+    <div class="source-chip">
       <span class="name">{{ filename }}</span>
-      <span class="meta">{{ segments }} segmentos · {{ duration }}</span>
+      <span class="meta font-mono">{{ segments }} seg · {{ duration }}</span>
     </div>
 
-    <div class="card">
-      <h2>Opciones de resumen <span class="ai-badge">✨ {{ provider_label }}</span></h2>
+    <div class="card doc-form">
+      <header class="doc-form-header">
+        <h1 class="font-display">Generar resumen</h1>
+        <span class="badge badge-cyan">{{ provider_label }}</span>
+      </header>
 
       <div class="field">
-        <label for="summary_name">Nombre del resumen</label>
+        <label for="summary_name">Nombre</label>
         <input type="text" name="summary_name" id="summary_name" placeholder="Ej: Resumen clase 1" value="Resumen - {{ filename }}">
       </div>
 
       <div class="field">
-        <label for="summary_type">Tipo de resumen</label>
+        <label for="summary_type">Tipo</label>
         <select name="summary_type" id="summary_type">
           {% for key, label in summary_types.items() %}
           <option value="{{ key }}">{{ label }}</option>
@@ -44,7 +46,7 @@
       </div>
 
       <div class="field">
-        <label for="language">Idioma del resumen</label>
+        <label for="language">Idioma</label>
         <select name="language" id="language">
           {% for code, label in languages.items() %}
           {% if code != 'auto' %}
@@ -59,8 +61,7 @@
         <div class="file-drop-zone" id="dropZone">
           <input type="file" name="attachments" id="attachments" multiple accept=".pdf,.pptx,.ppt,.docx,.doc,.png,.jpg,.jpeg">
           <div class="drop-label">
-            <span class="drop-icon">📎</span>
-            <span>Arrastra archivos aquí o <strong>haz clic</strong> para seleccionar</span>
+            <span>Arrastra archivos o haz clic</span>
             <span class="drop-hint">PDF, PPTX, Word, imágenes</span>
           </div>
           <div class="file-list" id="fileList"></div>
@@ -68,12 +69,11 @@
       </div>
 
       <div class="submit-wrap">
-        <button type="submit" class="btn btn-primary">✨ Generar resumen</button>
+        <button type="submit" class="btn btn-primary">Generar</button>
         <a href="/history" class="btn btn-ghost">Volver</a>
       </div>
-      <p class="ollama-info">Usando <code>{{ provider_model }}</code> ({{ provider_label }}). <a href="/settings">Cambiar</a></p>
+      <p class="ollama-info">Modelo: <code>{{ provider_model }}</code> · <a href="/settings">Cambiar</a></p>
     </div>
-
   </form>
 </div>
 {% endblock %}
@@ -83,9 +83,7 @@
 const input = document.getElementById('attachments');
 const fileList = document.getElementById('fileList');
 const dropZone = document.getElementById('dropZone');
-
 input.addEventListener('change', updateFileList);
-
 dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragover'); });
 dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
 dropZone.addEventListener('drop', e => {
@@ -94,7 +92,6 @@ dropZone.addEventListener('drop', e => {
   input.files = e.dataTransfer.files;
   updateFileList();
 });
-
 function updateFileList() {
   fileList.innerHTML = '';
   for (const f of input.files) {

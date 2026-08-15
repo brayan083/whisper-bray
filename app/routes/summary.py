@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import tempfile
 import threading
@@ -13,10 +14,11 @@ import file_parser
 from config import (
     AVAILABLE_LANGUAGES, SUMMARY_DIR, TRANSCRIPT_DIR, load_settings,
 )
-from jobs import is_valid_job_id, summary_jobs
-from utils import format_duration
+from jobs import is_valid_job_id, summary_jobs, summary_slots
+from utils import format_duration, resolve_duration_sec
 
 bp = Blueprint("summary", __name__)
+logger = logging.getLogger(__name__)
 
 
 def _run_summary(summary_id: str, job_id: str, data: dict,
@@ -24,52 +26,57 @@ def _run_summary(summary_id: str, job_id: str, data: dict,
                  summary_name: str = "", attachments_text: str = ""):
     short_id = summary_id[:8]
     filename = data.get("filename", "?")
-    print(f"\n[{short_id}] Generando resumen: {filename}")
-    print(f"[{short_id}] Tipo: {summary_type} | Extension: {length} | Idioma: {language}")
-    if attachments_text:
-        print(f"[{short_id}] Con material de apoyo ({len(attachments_text)} caracteres)")
+    acquired = summary_slots.acquire(blocking=True)
     try:
-        cfg = load_settings()
-        full_text = " ".join(seg["text"] for seg in data.get("segments", []))
+        logger.info("[%s] Generando resumen: %s", short_id, filename)
+        logger.info("[%s] Tipo: %s | Extension: %s | Idioma: %s", short_id, summary_type, length, language)
+        if attachments_text:
+            logger.info("[%s] Con material de apoyo (%s caracteres)", short_id, len(attachments_text))
+        try:
+            cfg = load_settings()
+            full_text = " ".join(seg["text"] for seg in data.get("segments", []))
 
-        def on_progress(msg):
-            print(f"[{short_id}] {msg}")
-            summary_jobs[summary_id] = f"processing:{msg}"
+            def on_progress(msg):
+                logger.info("[%s] %s", short_id, msg)
+                summary_jobs[summary_id] = f"processing:{msg}"
 
-        if ai_service.needs_chunking(full_text, attachments_text):
-            print(f"[{short_id}] Texto largo detectado, usando resumen por chunks...")
-            result = ai_service.summarize_chunked(
-                full_text, summary_type, length, language, cfg,
-                attachments_text=attachments_text, on_progress=on_progress,
-            )
-        else:
-            prompt = ai_service.build_prompt(summary_type, length, language, full_text, attachments_text)
-            result = ai_service.summarize(prompt, cfg)
-        provider = cfg.get("ai_provider", "ollama")
-        provider_model = cfg.get("gemini_model", "") if provider == "gemini" else cfg.get("ollama_model", "")
+            if ai_service.needs_chunking(full_text, attachments_text):
+                logger.info("[%s] Texto largo detectado, usando resumen por chunks...", short_id)
+                result = ai_service.summarize_chunked(
+                    full_text, summary_type, length, language, cfg,
+                    attachments_text=attachments_text, on_progress=on_progress,
+                )
+            else:
+                prompt = ai_service.build_prompt(summary_type, length, language, full_text, attachments_text)
+                result = ai_service.summarize(prompt, cfg)
+            provider = cfg.get("ai_provider", "ollama")
+            provider_model = cfg.get("gemini_model", "") if provider == "gemini" else cfg.get("ollama_model", "")
 
-        summary_data = {
-            "summary_id":   summary_id,
-            "job_id":       job_id,
-            "filename":     data.get("filename", ""),
-            "summary_name": summary_name or f"Resumen - {data.get('filename', '')}",
-            "ai_provider":  provider,
-            "ai_model":     provider_model,
-            "date":         datetime.now().strftime("%d/%m/%Y %H:%M"),
-            "summary_type": summary_type,
-            "length":       length,
-            "language":     language,
-            "summary":      result,
-        }
-        out = SUMMARY_DIR / f"{job_id}_summary_{summary_id}.json"
-        with open(out, "w", encoding="utf-8") as f:
-            json.dump(summary_data, f, ensure_ascii=False, indent=2)
+            summary_data = {
+                "summary_id":   summary_id,
+                "job_id":       job_id,
+                "filename":     data.get("filename", ""),
+                "summary_name": summary_name or f"Resumen - {data.get('filename', '')}",
+                "ai_provider":  provider,
+                "ai_model":     provider_model,
+                "date":         datetime.now().strftime("%d/%m/%Y %H:%M"),
+                "summary_type": summary_type,
+                "length":       length,
+                "language":     language,
+                "summary":      result,
+            }
+            out = SUMMARY_DIR / f"{job_id}_summary_{summary_id}.json"
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(summary_data, f, ensure_ascii=False, indent=2)
 
-        summary_jobs[summary_id] = "done"
-        print(f"[{short_id}] Resumen generado ({len(result)} caracteres)")
-    except Exception as e:
-        summary_jobs[summary_id] = f"error: {e}"
-        print(f"[{short_id}] Error: {e}")
+            summary_jobs[summary_id] = "done"
+            logger.info("[%s] Resumen generado (%s caracteres)", short_id, len(result))
+        except Exception as e:
+            summary_jobs[summary_id] = "error"
+            logger.exception("[%s] Error: %s", short_id, e)
+    finally:
+        if acquired:
+            summary_slots.release()
 
 
 def _run_multi_summary(summary_id: str, job_ids: list[str], all_data: list[dict],
@@ -77,40 +84,44 @@ def _run_multi_summary(summary_id: str, job_ids: list[str], all_data: list[dict]
                        summary_name: str = "", attachments_text: str = ""):
     short_id = summary_id[:8]
     names = ", ".join(d.get("filename", "?") for d in all_data)
-    print(f"\n[{short_id}] Generando resumen multi ({len(all_data)} partes): {names}")
-    if attachments_text:
-        print(f"[{short_id}] Con material de apoyo ({len(attachments_text)} caracteres)")
+    acquired = summary_slots.acquire(blocking=True)
     try:
-        cfg = load_settings()
-        prompt = ai_service.build_multi_prompt(summary_type, length, language, all_data, attachments_text)
-        result = ai_service.summarize(prompt, cfg)
-        provider = cfg.get("ai_provider", "ollama")
-        provider_model = cfg.get("gemini_model", "") if provider == "gemini" else cfg.get("ollama_model", "")
+        logger.info("[%s] Generando resumen multi (%s partes): %s", short_id, len(all_data), names)
+        if attachments_text:
+            logger.info("[%s] Con material de apoyo (%s caracteres)", short_id, len(attachments_text))
+        try:
+            cfg = load_settings()
+            prompt = ai_service.build_multi_prompt(summary_type, length, language, all_data, attachments_text)
+            result = ai_service.summarize(prompt, cfg)
+            provider = cfg.get("ai_provider", "ollama")
+            provider_model = cfg.get("gemini_model", "") if provider == "gemini" else cfg.get("ollama_model", "")
 
-        summary_data = {
-            "summary_id":   summary_id,
-            "job_ids":      job_ids,
-            "filenames":    [d.get("filename", "") for d in all_data],
-            "filename":     " + ".join(d.get("filename", "") for d in all_data),
-            "summary_name": summary_name or f"Resumen - {len(all_data)} transcripciones",
-            "ai_provider":  provider,
-            "ai_model":     provider_model,
-            "date":         datetime.now().strftime("%d/%m/%Y %H:%M"),
-            "summary_type": summary_type,
-            "length":       length,
-            "language":     language,
-            "summary":      result,
-        }
-        out = SUMMARY_DIR / f"multi_summary_{summary_id}.json"
-        with open(out, "w", encoding="utf-8") as f:
-            json.dump(summary_data, f, ensure_ascii=False, indent=2)
+            summary_data = {
+                "summary_id":   summary_id,
+                "job_ids":      job_ids,
+                "filenames":    [d.get("filename", "") for d in all_data],
+                "filename":     " + ".join(d.get("filename", "") for d in all_data),
+                "summary_name": summary_name or f"Resumen - {len(all_data)} transcripciones",
+                "ai_provider":  provider,
+                "ai_model":     provider_model,
+                "date":         datetime.now().strftime("%d/%m/%Y %H:%M"),
+                "summary_type": summary_type,
+                "length":       length,
+                "language":     language,
+                "summary":      result,
+            }
+            out = SUMMARY_DIR / f"multi_summary_{summary_id}.json"
+            with open(out, "w", encoding="utf-8") as f:
+                json.dump(summary_data, f, ensure_ascii=False, indent=2)
 
-        summary_jobs[summary_id] = "done"
-        print(f"[{short_id}] Resumen multi generado ({len(result)} caracteres)")
-    except Exception as e:
-        summary_jobs[summary_id] = f"error: {e}"
-        print(f"[{short_id}] Error: {e}")
-
+            summary_jobs[summary_id] = "done"
+            logger.info("[%s] Resumen multi generado (%s caracteres)", short_id, len(result))
+        except Exception as e:
+            summary_jobs[summary_id] = "error"
+            logger.exception("[%s] Error: %s", short_id, e)
+    finally:
+        if acquired:
+            summary_slots.release()
 
 @bp.route("/summarize_multi", methods=["GET", "POST"])
 def summarize_multi():
@@ -169,7 +180,7 @@ def summarize_multi():
             "job_id": d.get("job_id", ""),
             "filename": d.get("filename", "--"),
             "segments": d.get("segment_count", len(d.get("segments", []))),
-            "duration": format_duration(d.get("duration_sec", 0)),
+            "duration": format_duration(resolve_duration_sec(d)),
         })
 
     provider = cfg.get("ai_provider", "ollama")
@@ -241,7 +252,7 @@ def summarize(job_id: str):
                            job_id=job_id,
                            filename=data.get("filename", "--"),
                            segments=data.get("segment_count", len(data.get("segments", []))),
-                           duration=format_duration(data.get("duration_sec", 0)),
+                           duration=format_duration(resolve_duration_sec(data)),
                            summary_types=ai_service.SUMMARY_TYPES,
                            languages=AVAILABLE_LANGUAGES,
                            current_language=cfg["language"],

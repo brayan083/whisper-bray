@@ -9,3 +9,4 @@ openai
 pymupdf
 python-pptx
 python-docx
+pytest>=8.0

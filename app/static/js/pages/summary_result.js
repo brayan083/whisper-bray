@@ -4,6 +4,7 @@ const processingEl = document.getElementById('processing');
 function showError(msg) {
   processingEl.style.display = 'none';
   const err = document.getElementById('error');
+  err.hidden = false;
   err.textContent = `Error: ${msg}`;
   err.style.display = 'block';
 }
@@ -119,12 +120,15 @@ function showResult(data) {
   const lengths = { short: 'Corto', medium: 'Medio', detailed: 'Detallado' };
   document.getElementById('summaryTitle').textContent = data.summary_name || data.filename || '';
   meta.innerHTML = `
-    <span class="tag">${types[data.summary_type] || data.summary_type}</span>
-    <span class="tag">${lengths[data.length] || data.length}</span>
+    <span class="tag">${escapeHtml(types[data.summary_type] || data.summary_type || '')}</span>
+    <span class="tag">${escapeHtml(lengths[data.length] || data.length || '')}</span>
   `;
   document.getElementById('summaryContent').innerHTML = renderMarkdown(data.summary);
   processingEl.style.display = 'none';
-  document.getElementById('result').style.display = 'flex';
+  const resultEl = document.getElementById('result');
+  resultEl.hidden = false;
+  resultEl.classList.add('is-visible');
+  resultEl.style.display = 'flex';
 }
 
 function copySummary() {
@@ -153,9 +157,12 @@ let pollTimer = setInterval(async () => {
       return;
     }
 
-    if (d.status.startsWith('error')) {
+    if (d.status === 'error' || (typeof d.status === 'string' && d.status.startsWith('error'))) {
       clearInterval(pollTimer);
-      showError(d.status.replace('error: ', ''));
+      const detail = d.status.startsWith('error:') || d.status.startsWith('error ')
+        ? d.status.replace(/^error:\s*/, '')
+        : 'Error al generar el resumen.';
+      showError(detail);
       return;
     }
   } catch(e) {

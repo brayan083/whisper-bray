@@ -1,300 +1,128 @@
 ---
 name: whisper-bray-frontend
 description: >
-  Design system and frontend development guide for the Whisper Bray Flask transcription app.
+  Design system and frontend development guide for the Sonus Flask transcription app.
   USE THIS SKILL whenever the user asks to change, improve, add, or redesign any UI element,
-  template, page, component, color, style, or visual aspect of the Whisper Bray app.
+  template, page, component, color, style, or visual aspect of the Sonus / Whisper Bray app.
   Trigger on prompts like: "cambia el diseño", "mejora la UI", "agrega un componente",
   "nueva pantalla", "actualiza los colores", "hazlo más moderno", or any request that involves
   touching app/templates/ or visual/CSS changes in this project.
 ---
 
-# Whisper Bray — Frontend Design System
+# Sonus — Frontend Design System (Studio / sonic)
 
 ## Project context
 
-Flask app that transcribes audio/video using Whisper. Templates are Jinja2 files in `app/templates/`, all extending `base.html`. There is no build step — styles live in `<style>` blocks within each template. No external CSS frameworks.
+Flask app that transcribes audio/video using Whisper. Templates are Jinja2 in `app/templates/`, all extending `base.html`. No build step / no CSS frameworks.
 
-Template structure:
-- `base.html` — layout shell: sidebar + topbar + content area. All CSS variables and shared component styles live here.
-- `index.html` — upload page (`active='transcribe'`)
-- `result.html` — polling + transcription display (`active=` not set)
-- `history.html` — list of past transcriptions
-- `placeholder.html` — stub for future pages
+- Shared tokens + components: `app/static/css/base.css`
+- Page styles: `app/static/css/pages/*.css`
+- Shell scripts: `theme.js`, `escape.js`, `shell.js`
 
-**Rule: any change to the design system (colors, typography, shared components) must be made in `base.html`. Page-specific styles go in `{% block head %}` of each template.**
+**Rule: design-system changes go in `base.css` / `base.html`. Page-specific styles go in `css/pages/`.**
+
+Direction: **Studio / sonic** — ink charcoal tool for audio, not a generic purple AI dashboard.
 
 ---
 
-## Color Palette — Vibrant Dark Theme
-
-The app uses a dark theme. These are the canonical CSS variables. Always use these variable names — never hardcode hex values in new styles.
+## Color palette
 
 ```css
-:root {
-  /* Backgrounds */
-  --bg:         #0a0f1e;   /* near-black with blue undertone */
-  --sidebar:    #0d1426;   /* slightly lighter sidebar */
-  --surface:    #111827;   /* card / panel background */
-  --surface2:   #1a2235;   /* elevated surface, hover states */
+:root, [data-theme="dark"] {
+  --bg: #0B0D10;
+  --sidebar: #0E1116;
+  --surface: #12151A;
+  --surface2: #1A1E26;
+  --border: #2A303C;
+  --border-subtle: #1C2129;
 
-  /* Borders */
-  --border:     #1e2d45;
-  --border-subtle: #162030;
+  --accent: #2DD4BF;          /* teal — primary CTA / active nav */
+  --accent-hover: #14B8A6;
+  --accent-glow: rgba(45, 212, 191, 0.18);
+  --accent-ink: #0B0D10;      /* text on primary buttons */
 
-  /* Accent — Electric Violet (primary action) */
-  --accent:        #7c3aed;   /* violet-600 */
-  --accent-hover:  #6d28d9;   /* violet-700 */
-  --accent-glow:   rgba(124, 58, 237, 0.25);
+  --live: #F5A524;            /* amber — recording / live only */
+  --live-dim: rgba(245, 165, 36, 0.15);
 
-  /* Secondary accent — Cyan (highlights, badges, active states) */
-  --cyan:       #06b6d4;
-  --cyan-dim:   rgba(6, 182, 212, 0.15);
+  --green: #34D399;
+  --red: #F87171;
+  --text: #E8EAED;
+  --text-dim: #9AA3B2;
+  --muted: #5C6570;
 
-  /* Tertiary — Fuchsia (decorative, gradients) */
-  --fuchsia:    #d946ef;
-  --fuchsia-dim: rgba(217, 70, 239, 0.12);
-
-  /* Success / warning / error */
-  --green:      #10b981;
-  --green-dim:  rgba(16, 185, 129, 0.12);
-  --yellow:     #f59e0b;
-  --red:        #ef4444;
-  --red-dim:    rgba(239, 68, 68, 0.10);
-
-  /* Text */
-  --text:       #e2e8f0;
-  --text-dim:   #94a3b8;
-  --muted:      #475569;
+  --font-display: 'Syne', system-ui, sans-serif;
+  --font-ui: 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 ```
 
-### Color usage rules
+Light theme keeps the same roles (warm gray + teal). Do **not** reintroduce violet/fuchsia as primary accents.
 
-- Primary actions (main CTA button, active nav indicator): `--accent` (violet)
-- Informational highlights, timestamps, badges with counts: `--cyan`
-- Decorative elements, gradient endpoints, special callouts: `--fuchsia`
-- Never use more than 2 accent colors on the same screen
-- Gradients: always go from `--accent` → `--fuchsia` or `--accent` → `--cyan` (diagonal or horizontal, never vertical on text)
+### Color usage
+
+- Primary actions / active nav: `--accent` (teal)
+- Timestamps / mono meta: `--font-mono` + `--text-dim` or `--accent`
+- Recording / live: `--live` (amber) only
+- Never more than two accent hues on one screen
 
 ---
 
 ## Typography
 
-Font stack: `'Inter', system-ui, -apple-system, sans-serif` — add Inter from Google Fonts in `base.html` head if not already present.
-
-| Use                | Size       | Weight | Color        |
-|--------------------|------------|--------|--------------|
-| Page title (h1)    | 1.5rem     | 700    | `--text`     |
-| Section heading    | 1rem       | 600    | `--text`     |
-| Label / uppercase  | 0.7rem     | 600    | `--muted`    |
-| Body               | 0.875rem   | 400    | `--text`     |
-| Small / meta       | 0.8rem     | 400    | `--text-dim` |
-| Monospace (times)  | 0.82rem    | 400    | `--text-dim` |
+| Use | Font | Notes |
+|-----|------|-------|
+| Brand / page titles | Syne (`--font-display`) | letter-spacing slightly tight |
+| UI body / controls | DM Sans (`--font-ui`) | default on `body` |
+| Timestamps / duration | JetBrains Mono (`--font-mono`) | tabular |
 
 ---
 
-## Component Catalogue
+## Shell
 
-When building or modifying UI, use these components as the foundation. Update the catalogue here if a new reusable component is added to `base.html`.
+- Rail sidebar (~200px) with SVG stroke icons (no emoji nav)
+- Mobile: hamburger + drawer (`shell.js`) under 768px
+- Topbar: title + theme toggle (moon/sun SVGs)
+- Content enter: short fade/slide; respect `prefers-reduced-motion`
 
-### Buttons
+---
+
+## Components
+
+Prefer existing classes:
 
 ```html
-<!-- Primary -->
-<button class="btn btn-primary">⬆️ Acción</button>
-
-<!-- Secondary -->
-<button class="btn btn-secondary">Ver historial</button>
-
-<!-- Ghost (for inline/text actions) -->
+<button class="btn btn-primary">Transcribir</button>
 <button class="btn btn-ghost">Cancelar</button>
+<button class="btn btn-live">Grabar</button>
+<div class="card">…</div>
+<span class="badge badge-cyan">Gemini</span>
+<span class="badge badge-live">Live</span>
 ```
 
-CSS to add to `base.html` for `btn-ghost`:
-```css
-.btn-ghost { background: transparent; color: var(--text-dim); border: 1px solid var(--border); }
-.btn-ghost:hover { background: var(--surface2); color: var(--text); }
-```
-
-### Cards
-
-```html
-<!-- Standard card -->
-<div class="card"> ... </div>
-
-<!-- Accented card (use for featured/important content) -->
-<div class="card card-accent"> ... </div>
-```
-
-CSS for `card-accent`:
-```css
-.card-accent {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent-glow), 0 4px 24px var(--accent-glow);
-}
-```
-
-### Badges
-
-```html
-<span class="badge badge-cyan">Nuevo</span>
-<span class="badge badge-violet">Activo</span>
-<span class="badge badge-muted">Pronto</span>
-```
-
-CSS to add to `base.html`:
-```css
-.badge {
-  display: inline-flex; align-items: center;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.7rem; font-weight: 600;
-}
-.badge-cyan    { background: var(--cyan-dim); color: var(--cyan); }
-.badge-violet  { background: var(--accent-glow); color: #a78bfa; }
-.badge-muted   { background: var(--surface2); color: var(--muted); border: 1px solid var(--border); }
-```
-
-### Gradient text (use sparingly for headings/highlights)
-
-```css
-.gradient-text {
-  background: linear-gradient(135deg, var(--accent), var(--fuchsia));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-```
-
-### Subtle glow divider
-
-```css
-.glow-divider {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  margin: 1.5rem 0;
-  opacity: 0.4;
-}
-```
-
-### Stat card
-
-```html
-<div class="stat-card">
-  <span>Segmentos</span>
-  <strong>142</strong>
-</div>
-```
-
-CSS update (replace existing `.stat-card` in `result.html`):
-```css
-.stat-card {
-  background: var(--surface2);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.9rem 1.25rem;
-  min-width: 110px;
-}
-.stat-card span { color: var(--muted); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; display: block; margin-bottom: 0.35rem; }
-.stat-card strong { font-size: 1.3rem; font-weight: 700; color: var(--cyan); }
-```
+History rows use `.archive-row`. Transcript reading uses `.segment-row` (time mono + text). Active jobs use `.session-strip` / `.session-chip`.
 
 ---
 
-## Sidebar design rules
+## Page patterns
 
-The sidebar must always:
-- Use a thin left border on the active item in `--accent` color
-- Show `--cyan` for the active item's icon (not the entire text)
-- Use `badge-cyan` for counts, `badge-muted` for "Pronto" labels
-- Never add background images or gradients to the sidebar itself
-
-Active item CSS (already in `base.html`, reference only):
-```css
-.sidebar-item.active { color: var(--text); background: rgba(124,58,237,0.1); }
-.sidebar-item.active::before { background: var(--accent); }
-```
+1. **Transcribir** — Dominant dropzone; options in collapsible panel; single primary CTA
+2. **Result** — Processing centered; done = sticky header + segment reader (not dense table)
+3. **Realtime** — Studio mic + amber live pulse; transcript stream beside/below
+4. **Histories** — Archive list, bulk bar, empty states with one CTA
+5. **Summaries** — Single-column document form; result as typed article
+6. **Settings** — Section cards with clear labels
 
 ---
 
-## Spacing system
+## Do / Don’t
 
-Use multiples of 4px. Prefer these Tailwind-equivalent values:
-- `0.25rem` (4px) — micro gap
-- `0.5rem` (8px) — tight spacing
-- `0.75rem` (12px) — compact
-- `1rem` (16px) — default
-- `1.5rem` (24px) — section spacing
-- `2rem` (32px) — page padding
-- `3rem` (48px) — large section gap
+**Do**
+- Use CSS variables; keep SVG icons
+- Escape user strings with `escapeHtml` before `innerHTML`
+- Preserve JS hook IDs (`#fileInput`, `#tbody`, `.row-check`, etc.)
 
----
-
-## Interaction & animation
-
-Keep animations subtle and fast:
-```css
-/* Standard transition */
-transition: background 0.15s, color 0.15s, border-color 0.15s, box-shadow 0.15s;
-
-/* Loading spinner — use the existing .spinner class from result.html */
-
-/* Hover glow on interactive cards */
-.card-interactive:hover {
-  border-color: var(--border);
-  box-shadow: 0 0 0 1px var(--border), 0 8px 32px rgba(0,0,0,0.3);
-  transform: translateY(-1px);
-  transition: transform 0.15s, box-shadow 0.15s;
-}
-```
-
-Never use transitions longer than 0.3s. No bounce animations.
-
----
-
-## Page layout patterns
-
-### Two-column (used in index.html)
-```html
-<div style="display:grid; grid-template-columns: 1fr 280px; gap: 1.5rem; max-width: 860px;">
-  <div class="card"><!-- main --></div>
-  <div class="card"><!-- sidebar info --></div>
-</div>
-```
-
-### Single column with max-width
-```html
-<div style="max-width: 860px;">...</div>
-```
-
-### Stats row
-```html
-<div style="display:flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1.5rem;">
-  <div class="stat-card">...</div>
-</div>
-```
-
----
-
-## Step-by-step: how to make a UI change
-
-1. **Identify scope** — is this a change to the shared layout/design system (`base.html`) or page-specific?
-2. **Check the component catalogue above** — use existing components before inventing new ones.
-3. **Use CSS variables** — never hardcode colors.
-4. **Place styles correctly** — shared → `base.html` `<style>`, page-specific → `{% block head %}` of the template.
-5. **Test the active state** — when adding/modifying nav items, verify the `active` class logic in the template.
-6. **Preserve the Jinja2 blocks** — never remove `{% block title %}`, `{% block topbar %}`, `{% block head %}`, `{% block content %}`.
-7. **Check all templates** — if you changed `base.html`, quickly scan the other templates to confirm nothing broke visually.
-
----
-
-## Anti-patterns to avoid
-
-- Do NOT use Tailwind class names (no build step)
-- Do NOT add external CSS framework imports unless explicitly asked
-- Do NOT hardcode colors — always use `var(--token-name)`
-- Do NOT add `!important` unless debugging a very specific override
-- Do NOT use `position: fixed` for content (the layout already handles overflow)
-- Do NOT make the sidebar wider than 240px or narrower than 200px
-- Do NOT put `<style>` tags inside `{% block content %}` — use `{% block head %}` instead
+**Don’t**
+- Bring back Inter + violet/fuchsia as the brand look
+- Spam emoji in nav/CTAs
+- Add multi-layer glow / oversized pills for decoration
+- Break polling / SocketIO contracts when restyling

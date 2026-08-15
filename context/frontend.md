@@ -3,68 +3,65 @@
 ## Template System
 
 All templates extend `base.html` which provides:
-- Sidebar navigation with active state via `{% if active == 'transcribe' %}` etc.
-- Topbar with title block and theme toggle button
-- Content area
-- Theme.js + per-page script/style blocks
+- Studio rail navigation with SVG icons and active state
+- Topbar with page title, mobile menu toggle, theme toggle
+- Content area with short enter animation
+- `theme.js`, `escape.js`, `shell.js` (mobile drawer)
 
 ### Templates
 
 | Template | Page | Active |
 |----------|------|--------|
-| `index.html` | Upload form | `transcribe` |
-| `result.html` | Transcription result (polls status) | `transcribe` |
-| `history.html` | List of transcriptions | `history` |
+| `index.html` | Upload / Transcribir | `transcribe` |
+| `result.html` | Transcription result (reader + player + search/edit) | `transcribe` |
+| `realtime.html` | Live studio transcription | `realtime` |
+| `history.html` | Transcription archive (+ search) | `history` |
 | `summarize.html` | Single summary form | `summarize` |
 | `summarize_multi.html` | Multi summary form | `summarize` |
-| `summary_result.html` | Summary result (polls status) | `summarize` |
-| `summary_history.html` | List of summaries | `summaries` |
+| `summary_result.html` | Summary document result | `summarize` |
+| `summary_history.html` | Summary archive | `summaries` |
 | `settings.html` | App settings | `settings` |
-| `placeholder.html` | Stub for unimplemented pages | — |
+| `placeholder.html` | Stub pages | — |
 
-## CSS Architecture
+## Design system — Studio / sonic
 
-- **`base.css`** — Design system: CSS custom properties (variables) for theming, sidebar, topbar, cards, buttons, badges, utility classes
-- **`css/pages/*.css`** — Per-page styles
+Defined in `static/css/base.css`.
 
-### Theme System
+| Token | Value / role |
+|-------|----------------|
+| Background | Ink charcoal `#0B0D10` / `#12151A` |
+| Accent | Teal `#2DD4BF` (CTAs, active nav) |
+| Live | Amber `#F5A524` (recording only) |
+| Display font | Syne |
+| UI font | DM Sans |
+| Mono | JetBrains Mono (timestamps, durations) |
 
-Dark theme is default (`data-theme="dark"` on `<html>`). Light theme via `data-theme="light"`.
-Toggle handled by `theme.js` which persists preference in `localStorage`.
+Dark is default. Light theme uses the same system (warm gray + teal).
 
-### Design Tokens (CSS Variables)
+### Component classes
 
-| Category | Variables |
-|----------|-----------|
-| Backgrounds | `--bg`, `--sidebar`, `--surface`, `--surface2` |
-| Borders | `--border`, `--border-subtle` |
-| Accent | `--accent` (#7c3aed), `--accent-hover`, `--accent-glow` |
-| Colors | `--cyan`, `--fuchsia`, `--green`, `--yellow`, `--red` + dim variants |
-| Text | `--text`, `--text-dim`, `--muted` |
-| Shadows | `--shadow-sm`, `--shadow-md` |
-
-### Component Classes
-
-- `.card`, `.card-accent` — Content containers
-- `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`, `.btn-sm` — Buttons
-- `.badge`, `.badge-cyan`, `.badge-violet`, `.badge-muted` — Status badges
-- `.glow-divider` — Gradient line separator
-- `.gradient-text` — Purple-to-fuchsia gradient text
+- `.card`, `.card-accent`
+- `.btn`, `.btn-primary`, `.btn-secondary`, `.btn-ghost`, `.btn-danger`, `.btn-live`, `.btn-sm`
+- `.badge`, `.badge-cyan`, `.badge-live`, `.badge-muted`
+- `.session-strip`, `.session-chip` — active jobs
+- `.empty-state`
+- `.archive-row` — history lists
+- `.segment-row` — transcript reader (`.active`, `.editing`, search highlights)
+- `.player-bar` — synced media controls on result
 
 ## JavaScript
 
-- **`theme.js`** — Theme toggle, localStorage persistence
-- **`pages/index.js`** — Upload form, active jobs indicator
-- **`pages/result.js`** — Status polling, cancel button, display transcription segments
-- **`pages/history.js`** — Selection, delete, rename, navigate to summarize
-- **`pages/summary_result.js`** — Summary status polling, markdown rendering
+- `theme.js` — dark/light toggle + SVG icons
+- `shell.js` — mobile sidebar drawer
+- `escape.js` — `escapeHtml` for dynamic HTML
+- `pages/index.js` — upload + session strip polling
+- `pages/result.js` — status poll, synced player, segment edit, in-transcript search (`/` / Space)
+- `pages/history.js` — selection, rename, multi-summarize order, history search
+- `pages/realtime.js` — SocketIO + MediaRecorder (+ archive blob on save)
+- `pages/summary_result.js` — summary poll + markdown render
 
-### Polling Pattern
-
-Result pages use `setInterval` to poll status endpoints every 1-2 seconds until status is `"done"` or `"error"`.
-
-## App Branding
+## Branding
 
 - Name: **Sonus**
-- Font: Inter (Google Fonts)
-- Logo: SVG speech bubble with sound wave lines, purple-to-fuchsia gradient
+- Direction: Studio / sonic audio tool (not generic AI dashboard)
+- Logo: waveform mark in teal (SVG)

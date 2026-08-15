@@ -69,6 +69,12 @@ python app.py
 
 The app runs on **http://localhost:5001** by default.
 
+## Tests
+
+```bash
+PYTHONPATH=app pytest
+```
+
 ## Environment Variables
 
 | Variable | Description | Required |

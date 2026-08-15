@@ -8,10 +8,9 @@
 {% endblock %}
 
 {% block content %}
-<div class="placeholder-wrap">
-  <div class="placeholder-icon">{{ icon }}</div>
-  <span class="badge-soon">Próximamente</span>
+<div class="empty-state placeholder-wrap card">
   <h2>{{ title }}</h2>
   <p>{{ description }}</p>
+  <a href="/" class="btn btn-primary">Volver a Transcribir</a>
 </div>
 {% endblock %}

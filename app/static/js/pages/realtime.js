@@ -16,6 +16,8 @@ const modelSelect = document.getElementById('rtModel');
 const sourceSelect = document.getElementById('rtSource');
 
 let mediaRecorder = null;
+let archiveRecorder = null;
+let archiveChunks = [];
 let audioContext = null;
 let analyser = null;
 let animFrameId = null;
@@ -77,12 +79,13 @@ async function startRecording() {
 
     // UI updates
     recordBtn.classList.add('recording');
-    micIcon.style.display = 'none';
-    stopIcon.style.display = 'block';
-    rtStatus.textContent = 'Grabando...';
+    recordBtn.setAttribute('aria-pressed', 'true');
+    micIcon.hidden = true;
+    stopIcon.hidden = false;
+    rtStatus.textContent = 'Grabando…';
     rtStatus.classList.add('active');
-    visualizer.style.display = 'flex';
-    timerEl.style.display = 'block';
+    visualizer.hidden = false;
+    timerEl.hidden = false;
 
     // Clear placeholder
     const placeholder = transcript.querySelector('.rt-placeholder');
@@ -115,6 +118,14 @@ async function startRecording() {
         chunks = [];
       }
     };
+
+    // Continuous archive for save-with-media
+    archiveChunks = [];
+    archiveRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+    archiveRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) archiveChunks.push(e.data);
+    };
+    archiveRecorder.start(1000);
 
     elapsedAtChunkStart = 0;
     mediaRecorder.start();
@@ -152,6 +163,11 @@ function stopRecording() {
     mediaRecorder.stop();
   }
 
+  if (archiveRecorder && archiveRecorder.state !== 'inactive') {
+    try { archiveRecorder.requestData(); } catch (e) {}
+    archiveRecorder.stop();
+  }
+
   // Stop all tracks (including source streams from mixed mode)
   if (mediaRecorder && mediaRecorder.stream) {
     if (mediaRecorder.stream._sourceStreams) {
@@ -164,12 +180,13 @@ function stopRecording() {
   if (audioContext) { audioContext.close(); audioContext = null; }
 
   recordBtn.classList.remove('recording');
-  micIcon.style.display = 'block';
-  stopIcon.style.display = 'none';
+  recordBtn.setAttribute('aria-pressed', 'false');
+  micIcon.hidden = false;
+  stopIcon.hidden = true;
   rtStatus.textContent = 'Grabación detenida';
   rtStatus.classList.remove('active');
-  visualizer.style.display = 'none';
-  timerEl.style.display = 'none';
+  visualizer.hidden = true;
+  timerEl.hidden = true;
 
   socket.emit('stop_realtime');
 }
@@ -272,6 +289,7 @@ clearBtn.addEventListener('click', () => {
   transcript.innerHTML = '<p class="rt-placeholder">El texto aparecerá aquí mientras hablas...</p>';
   hasContent = false;
   segments = [];
+  archiveChunks = [];
   copyBtn.disabled = true;
   clearBtn.disabled = true;
   saveBtn.disabled = true;
@@ -284,20 +302,28 @@ saveBtn.addEventListener('click', async () => {
   saveBtn.textContent = 'Guardando...';
 
   try {
+    const form = new FormData();
+    form.append('segments', JSON.stringify(segments));
+    form.append('language', langSelect.value);
+    form.append('model', modelSelect.value);
+    form.append('duration', timerEl.textContent || '00:00');
+    if (archiveChunks.length > 0) {
+      const blob = new Blob(archiveChunks, { type: 'audio/webm' });
+      form.append('audio', blob, 'recording.webm');
+    }
+
     const res = await fetch('/realtime/save', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        segments,
-        language: langSelect.value,
-        model: modelSelect.value,
-        duration: timerEl.textContent,
-      }),
+      body: form,
     });
     const result = await res.json();
     if (result.ok) {
       saveBtn.textContent = 'Guardado!';
       setTimeout(() => { saveBtn.textContent = 'Guardar'; saveBtn.disabled = false; }, 2000);
+      if (result.job_id) {
+        window.location.href = '/result/' + result.job_id;
+        return;
+      }
     } else {
       saveBtn.textContent = 'Error';
       setTimeout(() => { saveBtn.textContent = 'Guardar'; saveBtn.disabled = false; }, 2000);

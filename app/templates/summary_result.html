@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}Resumen{% endblock %}
-{% block topbar %}Resultado del resumen{% endblock %}
+{% block topbar %}Resumen{% endblock %}
 
 {% block head %}
 <link rel="stylesheet" href="/static/css/pages/summary_result.css">
@@ -10,33 +10,31 @@
 {% block content %}
 <div class="summary-wrap">
 
-  <div id="processing" class="card">
-    <div class="spinner"></div>
-    <p id="processingTitle">Generando resumen con IA…</p>
+  <div id="processing" class="processing-panel card">
+    <div class="spinner" aria-hidden="true"></div>
+    <h1 class="font-display" id="processingTitle">Generando resumen</h1>
     <p id="processingText">Esto puede tardar unos segundos.</p>
   </div>
 
-  <div id="error"></div>
+  <div id="error" class="error-panel" hidden></div>
 
-  <div id="result">
-    <div class="card" style="flex:1;">
-      <div class="summary-header">
-        <div>
-          <h2 class="summary-title" id="summaryTitle"></h2>
-          <div class="summary-meta" id="summaryMeta"></div>
-        </div>
-        <div class="summary-header-actions">
-          <button class="btn btn-primary btn-sm" onclick="copySummary()">📋 &nbsp;Copiar</button>
-          <span class="copied-msg" id="copiedMsg">Copiado</span>
-        </div>
+  <div id="result" class="result-doc" hidden>
+    <header class="summary-sticky">
+      <div>
+        <h1 class="summary-title font-display" id="summaryTitle"></h1>
+        <div class="summary-meta" id="summaryMeta"></div>
       </div>
-      <div class="glow-divider"></div>
+      <div class="summary-header-actions">
+        <button type="button" class="btn btn-primary btn-sm" onclick="copySummary()">Copiar</button>
+        <span class="copied-msg" id="copiedMsg">Copiado</span>
+      </div>
+    </header>
+    <article class="card summary-article">
       <div class="summary-content" id="summaryContent"></div>
-    </div>
+    </article>
   </div>
 
 </div>
-
 {% endblock %}
 
 {% block scripts %}

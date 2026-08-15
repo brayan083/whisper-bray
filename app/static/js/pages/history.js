@@ -1,6 +1,15 @@
 const checkAll = document.getElementById('checkAll');
 const bulkBar = document.getElementById('bulkBar');
 const selectedCount = document.getElementById('selectedCount');
+const historyBody = document.getElementById('historyBody');
+
+if (!historyBody || !bulkBar) {
+  // Empty state — no interactive archive
+} else {
+
+function getRows() {
+  return [...document.querySelectorAll('#historyBody .archive-row, #historyBody tr')];
+}
 
 function getChecked() {
   return [...document.querySelectorAll('.row-check:checked')];
@@ -8,32 +17,40 @@ function getChecked() {
 
 function updateBulkBar() {
   const checked = getChecked();
+  const rows = getRows();
   selectedCount.textContent = checked.length;
   bulkBar.classList.toggle('visible', checked.length > 0);
-  document.querySelectorAll('#historyBody tr').forEach(tr => {
-    const cb = tr.querySelector('.row-check');
-    tr.classList.toggle('selected', cb && cb.checked);
+  rows.forEach(row => {
+    const cb = row.querySelector('.row-check');
+    row.classList.toggle('selected', cb && cb.checked);
   });
-  checkAll.indeterminate = checked.length > 0 && checked.length < document.querySelectorAll('.row-check').length;
-  checkAll.checked = checked.length === document.querySelectorAll('.row-check').length;
+  if (checkAll) {
+    checkAll.indeterminate = checked.length > 0 && checked.length < document.querySelectorAll('.row-check').length;
+    checkAll.checked = checked.length === document.querySelectorAll('.row-check').length && checked.length > 0;
+  }
 
-  // Show summarize button only for 1-5 selections
   const btn = document.getElementById('btnSummarize');
-  if (btn) btn.style.display = (checked.length >= 1 && checked.length <= 5) ? '' : 'none';
+  if (btn) {
+    const show = checked.length >= 1 && checked.length <= 5;
+    btn.hidden = !show;
+    btn.style.display = show ? '' : 'none';
+  }
 }
 
-checkAll.addEventListener('change', () => {
-  document.querySelectorAll('.row-check').forEach(cb => cb.checked = checkAll.checked);
-  updateBulkBar();
-});
+if (checkAll) {
+  checkAll.addEventListener('change', () => {
+    document.querySelectorAll('.row-check').forEach(cb => { cb.checked = checkAll.checked; });
+    updateBulkBar();
+  });
+}
 
-document.getElementById('historyBody').addEventListener('change', e => {
+historyBody.addEventListener('change', e => {
   if (e.target.classList.contains('row-check')) updateBulkBar();
 });
 
 function clearSelection() {
-  document.querySelectorAll('.row-check').forEach(cb => cb.checked = false);
-  checkAll.checked = false;
+  document.querySelectorAll('.row-check').forEach(cb => { cb.checked = false; });
+  if (checkAll) checkAll.checked = false;
   updateBulkBar();
 }
 
@@ -57,21 +74,22 @@ async function confirmDelete() {
   });
   if (res.ok) {
     ids.forEach(id => {
-      const row = document.querySelector(`tr[data-job-id="${id}"]`);
+      const row = document.querySelector(`#historyBody [data-job-id="${id}"]`);
       if (row) row.remove();
     });
     clearSelection();
-    if (!document.querySelector('#historyBody tr')) location.reload();
+    if (!document.querySelector('#historyBody .archive-row, #historyBody tr')) location.reload();
   }
 }
 
-// Inline rename on double-click
-document.getElementById('historyBody').addEventListener('dblclick', e => {
+historyBody.addEventListener('dblclick', e => {
   const cell = e.target.closest('.name-cell');
   if (!cell) return;
   const span = cell.querySelector('.name-text');
   const input = cell.querySelector('.name-input');
+  span.hidden = true;
   span.style.display = 'none';
+  input.hidden = false;
   input.style.display = '';
   input.focus();
   input.select();
@@ -86,49 +104,51 @@ document.getElementById('historyBody').addEventListener('dblclick', e => {
         body: JSON.stringify({ name: newName })
       });
     }
+    input.hidden = true;
     input.style.display = 'none';
+    span.hidden = false;
     span.style.display = '';
   }
 
   input.addEventListener('blur', save, { once: true });
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); input.blur(); }
-    if (e.key === 'Escape') { input.value = span.textContent; input.blur(); }
+  input.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter') { ev.preventDefault(); input.blur(); }
+    if (ev.key === 'Escape') { input.value = span.textContent; input.blur(); }
   });
 });
 
-// Close modal on backdrop click
-document.getElementById('deleteModal').addEventListener('click', e => {
-  if (e.target === e.currentTarget) closeDeleteModal();
-});
+const deleteModal = document.getElementById('deleteModal');
+if (deleteModal) {
+  deleteModal.addEventListener('click', e => {
+    if (e.target === e.currentTarget) closeDeleteModal();
+  });
+}
 
-// ── Multi-summarize with ordering ──────────────────────
 function goSummarizeMulti() {
   const checked = getChecked();
   if (checked.length === 0 || checked.length > 5) return;
 
   if (checked.length === 1) {
-    // Single transcription — go directly to existing summarize page
     window.location.href = '/summarize/' + checked[0].value;
     return;
   }
 
-  // Multiple — show ordering modal
   const list = document.getElementById('orderList');
   list.innerHTML = '';
   checked.forEach(cb => {
-    const tr = cb.closest('tr');
-    const name = tr.querySelector('.name-text').textContent;
-    const date = tr.querySelectorAll('td')[2].textContent.trim();
+    const row = cb.closest('.archive-row, tr');
+    const name = row.querySelector('.name-text').textContent;
+    const dateEl = row.querySelector('.archive-meta span') || row.querySelectorAll('td')[2];
+    const date = dateEl ? dateEl.textContent.trim() : '';
     const li = document.createElement('li');
     li.dataset.jobId = cb.value;
     li.innerHTML = `
       <span class="drag-handle">⠿</span>
-      <span class="order-name">${name}</span>
-      <span class="order-date">${date}</span>
+      <span class="order-name">${escapeHtml(name)}</span>
+      <span class="order-date">${escapeHtml(date)}</span>
       <div class="order-arrows">
-        <button class="btn-arrow" onclick="moveItem(this,-1)" title="Subir">▲</button>
-        <button class="btn-arrow" onclick="moveItem(this,1)" title="Bajar">▼</button>
+        <button type="button" class="btn-arrow" onclick="moveItem(this,-1)" title="Subir">▲</button>
+        <button type="button" class="btn-arrow" onclick="moveItem(this,1)" title="Bajar">▼</button>
       </div>`;
     list.appendChild(li);
   });
@@ -158,8 +178,66 @@ function confirmOrder() {
   window.location.href = '/summarize_multi?' + params.toString();
 }
 
-// Close order modal on backdrop click
 document.addEventListener('click', e => {
   const modal = document.getElementById('orderModal');
   if (modal && e.target === modal) closeOrderModal();
 });
+
+const historySearch = document.getElementById('historySearch');
+const historySearchCount = document.getElementById('historySearchCount');
+const historyNoResults = document.getElementById('historyNoResults');
+let searchTimer = null;
+
+function applyHistoryFilter(matchIds) {
+  const q = (historySearch?.value || '').trim().toLowerCase();
+  const rows = getRows();
+  let visible = 0;
+  rows.forEach(row => {
+    const id = row.dataset.jobId;
+    const name = (row.querySelector('.name-text')?.textContent || '').toLowerCase();
+    const nameHit = !q || name.includes(q);
+    const show = !q || nameHit || (matchIds && matchIds.has(id));
+    row.hidden = !show;
+    if (show) visible++;
+  });
+  if (historySearchCount) historySearchCount.textContent = q ? String(visible) : '';
+  if (historyNoResults) historyNoResults.hidden = visible !== 0;
+}
+
+async function runHistorySearch() {
+  const q = (historySearch.value || '').trim();
+  if (!q) {
+    applyHistoryFilter(null);
+    return;
+  }
+  const nameMatches = new Set();
+  getRows().forEach(row => {
+    const name = (row.querySelector('.name-text')?.textContent || '').toLowerCase();
+    if (name.includes(q.toLowerCase())) nameMatches.add(row.dataset.jobId);
+  });
+  applyHistoryFilter(nameMatches);
+  try {
+    const res = await fetch('/history/search?q=' + encodeURIComponent(q));
+    const data = await res.json();
+    const ids = new Set([...(data.job_ids || []), ...nameMatches]);
+    applyHistoryFilter(ids);
+  } catch (e) {}
+}
+
+if (historySearch) {
+  historySearch.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(runHistorySearch, 220);
+  });
+}
+
+window.clearSelection = clearSelection;
+window.openDeleteModal = openDeleteModal;
+window.closeDeleteModal = closeDeleteModal;
+window.confirmDelete = confirmDelete;
+window.goSummarizeMulti = goSummarizeMulti;
+window.moveItem = moveItem;
+window.closeOrderModal = closeOrderModal;
+window.confirmOrder = confirmOrder;
+
+}

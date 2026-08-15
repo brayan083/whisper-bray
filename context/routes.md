@@ -6,9 +6,10 @@
 |--------|----------|-------------|
 | GET | `/` | Index page — upload form with model/language selectors |
 | GET | `/history` | List all transcriptions from `data/transcripciones/` sorted by mtime desc |
+| GET | `/history/search?q=` | Search transcriptions by filename or segment text — `{"job_ids": [...]}` |
 | GET | `/summaries` | List all summaries from `data/summary/` sorted by mtime desc |
 | POST | `/rename/<job_id>` | Rename a transcription — JSON body `{"name": "..."}` |
-| POST | `/delete` | Delete transcriptions — JSON body `{"job_ids": ["..."]}` |
+| POST | `/delete` | Delete transcriptions (+ media) — JSON body `{"job_ids": ["..."]}` |
 | GET/POST | `/settings` | View/save settings (model, language, AI provider config) |
 
 ## Transcription Blueprint (`routes/transcription.py`)
@@ -16,10 +17,12 @@
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | POST | `/upload` | Upload file, start transcription thread, redirect to result page |
-| GET | `/status/<job_id>` | Poll job status — returns `{"status": "processing"|"done"|"error:..."|"cancelled"|"not_found", "progress": 0-100}` |
+| GET | `/status/<job_id>` | Poll job status — returns `{"status": "processing"|"done"|"error"|"cancelled"|"not_found", "progress": 0-100}` |
 | GET | `/result/<job_id>` | Render result page (polls status via JS) |
 | POST | `/cancel/<job_id>` | Cancel a running transcription — returns `{"ok": true/false}` |
 | GET | `/active-jobs` | List currently processing jobs — returns `[{"job_id", "progress", "filename"}]` |
+| GET | `/media/<job_id>` | Stream stored media for playback (404 if none) |
+| POST | `/transcript/<job_id>/segment` | Edit segment text — JSON `{"index": 0, "text": "..."}` |
 | GET | `/download/<job_id>?format=json|txt|srt` | Download transcription in chosen format |
 
 ## Summary Blueprint (`routes/summary.py`)
